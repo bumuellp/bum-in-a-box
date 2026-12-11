@@ -6,7 +6,7 @@
 # renovate: datasource=go depName=golang.org/x/text
 ARG GOLANG_X_TEXT_VERSION=v0.44.0
 # renovate: datasource=go depName=golang.org/x/net
-ARG GOLANG_X_NET_VERSION=v0.63.0
+ARG GOLANG_X_NET_VERSION=v0.64.0
 # renovate: datasource=go depName=golang.org/x/mod
 ARG GOLANG_X_MOD_VERSION=v0.43.0
 # renovate: datasource=go depName=github.com/go-jose/go-jose/v4
