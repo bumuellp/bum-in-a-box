@@ -1,0 +1,85 @@
+---
+# ==============================================================================
+# Trivy Vulnerability & Misconfiguration Ignore Rules
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Upstream Base Image (ghcr.io/ggml-org/llama.cpp:server-vulkan) Misconfigurations
+# Note: Repository Dockerfiles remain strictly validated against these rules
+#       via Hadolint (DL3015) in pre-commit and CI.
+# ------------------------------------------------------------------------------
+misconfigurations:
+  # Missing '--no-install-recommends' in upstream base image apt-get install layer
+  - id: DS-0029
+  - id: AVD-DS-0029
+
+# ------------------------------------------------------------------------------
+# npm's own copy of tar (mcpo and openclaw)
+# Fixed only in tar 8, which no npm release supports yet: npm and npx then fail with "this.dest.on is not a function".
+# npm uses it only to unpack packages from the registry whose code runs right afterwards anyway.
+# The rules expire on purpose: check then whether the latest npm bundles tar 8, and drop them.
+# ------------------------------------------------------------------------------
+vulnerabilities:
+  - id: CVE-2026-140118
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140119
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140229
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140230
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140231
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140234
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140235
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140236
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140238
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140239
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140240
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140241
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140244
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140245
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140246
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140247
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140248
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140249
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140250
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140251
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31
+  - id: CVE-2026-140252
+    paths: ['**/npm/node_modules/tar/package.json']
+    expired_at: 2027-03-31

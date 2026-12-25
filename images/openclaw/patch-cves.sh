@@ -1,116 +1,63 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # OpenClaw Supply-Chain CVE Patching
-# Upgrades global toolchains and hotfixes vulnerable nested npm packages
+# Upgrades the npm toolchain and replaces vulnerable packages of the application
 # ==============================================================================
 set -euo pipefail
 
-echo "=== Upgrading global npm toolchain and dependencies ==="
+PNPM_STORE=/app/node_modules/.pnpm
+
+echo "=== Upgrading global npm toolchain ==="
 npm install -g --force \
     npm@latest \
     pnpm@latest \
-    playwright@latest \
-    brace-expansion@latest \
-    ip-address@latest \
-    tar@latest \
-    undici@latest \
-    nanoid@latest
-
-# Patch npm's internal vendored copies
-for pkg in brace-expansion ip-address tar undici; do
-    if [ -d "/usr/local/lib/node_modules/$pkg" ]; then
-        cp -rf "/usr/local/lib/node_modules/$pkg" /usr/local/lib/node_modules/npm/node_modules/
-    fi
-done
-
+    playwright@latest
 rm -rf /usr/local/share/corepack
 
-echo "=== Patching application node_modules for CVE remediation ==="
-mkdir -p /tmp/patch
-cd /tmp/patch
-
-npm install \
-    @modelcontextprotocol/client@latest \
-    @modelcontextprotocol/sdk@latest \
-    @opentelemetry/propagator-jaeger@latest \
-    @vitest/browser@latest \
-    adm-zip@latest \
-    brace-expansion@latest \
-    dompurify@latest \
-    fast-uri@latest \
-    follow-redirects@latest \
-    ip-address@latest \
-    joi@latest \
-    markdown-it@latest \
-    postcss@latest \
-    source-map-js@latest \
-    tar@latest \
-    undici@latest \
-    vite@latest \
-    nanoid@latest
-
-PATCH_PKGS=(
-    adm-zip
-    brace-expansion
-    dompurify
-    fast-uri
-    follow-redirects
-    ip-address
-    joi
-    markdown-it
-    nanoid
-    postcss
-    source-map-js
-    tar
-    undici
-    vite
-    ws
-)
-
-# Remove known vulnerable versions in /app/node_modules
-for pkg in "${PATCH_PKGS[@]}"; do
-    rm -rf "/app/node_modules/$pkg"
+echo "=== Patching packages bundled with npm ==="
+# Both the global npm and the one OpenClaw installs plugins with. The packages stay within the major versions
+# npm is built for: with tar 8, every npm install fails ("this.dest.on is not a function").
+NPM_BUNDLED=(brace-expansion@5 http-cache-semantics@4 ip-address@10 tar@7 undici@6)
+stage="$(mktemp -d)"
+npm install --no-audit --no-fund --prefix "$stage" "${NPM_BUNDLED[@]}"
+for npm_dir in /usr/local/lib/node_modules/npm "$PNPM_STORE"/npm@*/node_modules/npm; do
+    [ -d "$npm_dir" ] || continue
+    for spec in "${NPM_BUNDLED[@]}"; do
+        rm -rf "$npm_dir/node_modules/${spec%@*}"
+        cp -r "$stage/node_modules/${spec%@*}" "$npm_dir/node_modules/"
+    done
 done
-rm -rf /app/node_modules/@modelcontextprotocol/client /app/node_modules/@modelcontextprotocol/sdk
+rm -rf "$stage"
 
-# Copy patched packages to top-level if present in /tmp/patch
-for pkg in "${PATCH_PKGS[@]}"; do
-    if [ -d "/tmp/patch/node_modules/$pkg" ]; then
-        cp -rf "/tmp/patch/node_modules/$pkg" /app/node_modules/
-    fi
-done
+# Usage: replace_package <package>@<vulnerable version> <package>@<fixed version>
+# In the pnpm layout of /app/node_modules, a package only finds its own dependencies. A replaced package therefore
+# brings them along, otherwise the gateway crashes at startup ("Cannot find package 'content-type'").
+replace_package() {
+    local old="$1" new="$2" pkg="${2%@*}" stage target dep found=false
+    stage="$(mktemp -d)"
+    npm install --no-audit --no-fund --prefix "$stage" "$new"
+    for target in "$PNPM_STORE/$old"*/node_modules/"$pkg"; do
+        [ -d "$target" ] || continue
+        found=true
+        rm -rf "$target"
+        cp -r "$stage/node_modules/$pkg" "$target"
+        mkdir -p "$target/node_modules"
+        for dep in "$stage"/node_modules/*; do
+            [ "$dep" = "$stage/node_modules/$pkg" ] || cp -r "$dep" "$target/node_modules/"
+        done
+    done
+    rm -rf "$stage"
+    $found || echo "NOTE: $old is no longer in the base image, remove it from this script"
+}
 
-for pkg in @opentelemetry/propagator-jaeger @vitest/browser @modelcontextprotocol/client @modelcontextprotocol/sdk; do
-    if [ -d "/tmp/patch/node_modules/$pkg" ]; then
-        mkdir -p "/app/node_modules/$(dirname "$pkg")"
-        rm -rf "/app/node_modules/$pkg"
-        cp -rf "/tmp/patch/node_modules/$pkg" "/app/node_modules/$pkg"
-    fi
-done
+echo "=== Replacing vulnerable packages of the application ==="
+# Only what the current base image does not fix itself. Clean this up with every new base image.
+replace_package domutils@3.2.2 domutils@4.1.0
+replace_package domutils@4.0.2 domutils@4.1.0
+replace_package joi@18.2.9 joi@18.3.1
+replace_package parse5@8.0.1 parse5@8.1.1
 
-# Propagate patched packages to nested transitive dependencies
-for pkg in nanoid undici tar brace-expansion dompurify ip-address adm-zip fast-uri joi source-map-js follow-redirects markdown-it vite; do
-    if [ -d "/tmp/patch/node_modules/$pkg" ]; then
-        while IFS= read -r -d '' target_dir; do
-            if [ "$target_dir" != "/app/node_modules/$pkg" ]; then
-                cp -rf "/tmp/patch/node_modules/$pkg"/. "$target_dir/"
-            fi
-        done < <(find /app/node_modules -type d -name "$pkg" -print0)
-    fi
-done
-
-for pkg in client sdk; do
-    if [ -d "/tmp/patch/node_modules/@modelcontextprotocol/$pkg" ]; then
-        while IFS= read -r -d '' target_dir; do
-            if [ "$target_dir" != "/app/node_modules/@modelcontextprotocol/$pkg" ]; then
-                cp -rf "/tmp/patch/node_modules/@modelcontextprotocol/$pkg"/. "$target_dir/"
-            fi
-        done < <(find /app/node_modules -path "*/@modelcontextprotocol/$pkg" -type d -print0)
-    fi
-done
-
-# Clean up temporary patch artifacts, unused QA test files, and dead third-party SBOM manifests
-cd /app
-rm -rf /tmp/patch /app/qa
+# Unused QA test files and dead third-party SBOM manifests
+rm -rf /app/qa
 find /app/node_modules -type d -name "_manifest" -prune -exec rm -rf {} +
 echo "=== CVE patching completed successfully ==="

@@ -11,11 +11,13 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
-# Upgrade global npm and patch npm's internal dependencies (tar, brace-expansion, ip-address, undici)
-RUN npm install -g --force npm@latest brace-expansion@latest ip-address@latest tar@latest undici@latest \
+# Upgrade global npm and patch npm's internal dependencies (tar, brace-expansion, ip-address, undici).
+# Stay within the major versions npm is built for: with tar 8, npm and npx fail ("this.dest.on is not a function").
+RUN npm install -g --force npm@latest brace-expansion@5 ip-address@10 tar@7 undici@6 \
   && for pkg in brace-expansion ip-address tar undici; do \
        if [ -d "/usr/local/lib/node_modules/$pkg" ]; then \
-         cp -rf "/usr/local/lib/node_modules/$pkg" /usr/local/lib/node_modules/npm/node_modules/; \
+         cp -rf "/usr/local/lib/node_modules/$pkg" /usr/local/lib/node_modules/npm/node_modules/ \
+           && rm -rf "/usr/local/lib/node_modules/$pkg"; \
        fi; \
      done
 
@@ -23,7 +25,7 @@ RUN npm install -g --force npm@latest brace-expansion@latest ip-address@latest t
 RUN pip3 install --no-cache-dir --break-system-packages \
   uv==0.13.5 \
   mcp==1.30.0 \
-  mcpo==0.0.20 \
+  mcpo==0.0.23 \
   certifi==2026.10.19 \
   setuptools==84.2.1
 

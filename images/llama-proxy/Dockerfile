@@ -1,4 +1,4 @@
-# Stage 1: Build llama-swap binary with official Go 1.27.4
+# Stage 1: Build llama-swap binary with the official Go toolchain
 FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS go-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb9f907977686c126cf /usr/local/go /usr/local/go
+COPY --from=golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a /usr/local/go /usr/local/go
 
 ENV PATH="/usr/local/go/bin:${PATH}"
 ENV GOTOOLCHAIN=auto
@@ -15,10 +15,14 @@ ENV GOTOOLCHAIN=auto
 WORKDIR /src
 ARG LLAMA_SWAP_REPO=https://github.com/mostlygeek/llama-swap.git
 ARG LLAMA_SWAP_REF=main
-ARG CACHEBUST=20260824
+ARG CACHEBUST=20261225
+# renovate: datasource=go depName=golang.org/x/net
+ARG GOLANG_X_NET_VERSION=v0.65.0
+# renovate: datasource=go depName=github.com/klauspost/compress
+ARG COMPRESS_VERSION=v1.20.2
 RUN /usr/local/go/bin/go version \
     && git clone --depth 1 ${LLAMA_SWAP_REPO} . && git checkout ${LLAMA_SWAP_REF} \
-    && go get golang.org/x/net@v0.63.0 \
+    && go get "golang.org/x/net@${GOLANG_X_NET_VERSION}" "github.com/klauspost/compress@${COMPRESS_VERSION}" \
     && go mod tidy \
     && mkdir -p /build/licenses/llama-swap \
     && cp LICENSE* /build/licenses/llama-swap/ 2>/dev/null || true \

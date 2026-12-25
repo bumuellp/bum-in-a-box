@@ -15,8 +15,7 @@ scanners:
   - license
 
 # Ignorefile path
-vulnerability:
-  ignorefile: .trivyignore
+ignorefile: .trivyignore.yaml
 
 # Default exit code (0 = non-blocking report)
 exit-code: 0
