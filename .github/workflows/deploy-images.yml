@@ -10,14 +10,10 @@ name: Deploy Container Images
       - '.trivyignore.yaml'
       - 'trivy.yaml'
       - 'scripts/smoke-test.sh'
+  # Starts on every pull request, so that "Image Checks" can be required. Without image changes the builds are skipped.
   pull_request:
     branches:
       - main
-    paths:
-      - 'images/**'
-      - '.trivyignore.yaml'
-      - 'trivy.yaml'
-      - 'scripts/smoke-test.sh'
   release:
     types:
       - published
@@ -41,8 +37,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect Image Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Compare with the Target Branch
+        id: detect
+        uses: bumuellp/lights-camera-bum-action/detect-changes@e73facb0631e3ca4303a1507524f9a8f2a859c9b  # v1
+        with:
+          paths: |
+            images/**
+            .trivyignore.yaml
+            trivy.yaml
+            scripts/smoke-test.sh
+
   deploy:
     name: Deploy
+    needs: changes
+    if: needs.changes.outputs.changed == 'true'
     uses: bumuellp/lights-camera-bum-action/.github/workflows/deploy-images.yml@c492c106db70bdf90ca02a1ad39c9470ae817ab9  # v1.20.0
     with:
       images: auto
@@ -56,3 +79,19 @@ jobs:
       smoke-test-script: scripts/smoke-test.sh
     secrets:
       registry-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # The single result to require in the branch rule: passes if the builds passed or were not needed
+  result:
+    name: Image Checks
+    needs: [changes, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Evaluate Results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Change detection and builds: $RESULTS"
+          [[ "$RESULTS" =~ ^success\ (success|skipped)$ ]]
