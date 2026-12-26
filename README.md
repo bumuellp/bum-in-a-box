@@ -9,7 +9,7 @@ A curated collection of production-hardened OCI container images and specialized
 | **`lint-tools`** | Debian Trixie + Go + Python | [Read Docs](images/lint-tools/README.md) | — | Unified linting, formatting, K8s scoring & secrets toolchain. |
 | **`llama-proxy`** | Vulkan GGML + llama-swap | [Read Docs](images/llama-proxy/README.md) | `5002` | High-speed LLM gateway with `ktransforms` & dynamic model swapping. |
 | **`mcpo`** | Node 24 Slim + Python + uv | [Read Docs](images/mcpo/README.md) | `9000` | Model Context Protocol gateway & `uvx` runner bridge. |
-| **`openclaw`** | Node + Playwright Chromium | [Read Docs](images/openclaw/README.md) | `3000` | Hardened autonomous web browsing and agent execution stack. |
+| **`openclaw`** | Node + Playwright Chromium | [Read Docs](images/openclaw/README.md) | `18789` | Hardened autonomous web browsing and agent execution stack. |
 | **`vibe-trading`** | Python 3.11 + Vite/Vue | [Read Docs](images/vibe-trading/README.md) | `8899` | Quantitative finance research & backtesting AI agent stack. |
 
 ---
@@ -112,18 +112,21 @@ docker run -d \
 Autonomous web navigation and tool execution agent runtime.
 
 * **Image:** `ghcr.io/bumuellp/openclaw:latest` (also `:v1`, `:v1.0.0`)
-* **Default Port:** `8080`
+* **Default Port:** `18789`
 * **Why it differs from upstream:**
   * **Full Headless Chromium Stack:** Installs Playwright system dependencies and Chromium browser runtime directly in the container.
-  * **Deep Dependency Supply-Chain Patching:** Recursively patches nested Node dependencies (`adm-zip`, `tar`, `undici`, `nanoid`, `fast-uri`) across `/app/node_modules`.
+  * **Supply-Chain Patching:** Replaces Node packages with known vulnerabilities that the upstream image does not fix itself ([`patch-cves.sh`](images/openclaw/patch-cves.sh)).
   * **Non-Root Execution:** UID/GID `1000:1000`.
 
 #### Usage:
 ```bash
 docker run -d \
   --name openclaw \
-  -p 8080:8080 \
-  ghcr.io/bumuellp/openclaw:latest
+  -p 127.0.0.1:18789:18789 \
+  -e OPENCLAW_GATEWAY_TOKEN="<your token>" \
+  -v openclaw_data:/home/node/.openclaw \
+  ghcr.io/bumuellp/openclaw:latest \
+  node openclaw.mjs gateway --allow-unconfigured
 ```
 
 ## 🧪 Container Smoke Testing
@@ -131,6 +134,7 @@ All images are verified using `./scripts/smoke-test.sh` to ensure:
 1. **Security Isolation**: Container executes as a non-root UID (`id -u != 0`).
 2. **Binary Availability**: Core binaries exist and execute cleanly.
 3. **Entrypoint Readiness**: CLI `--version` and `--help` flags respond without runtime crashing.
+4. **Running Services**: `mcpo` and `openclaw` start and answer HTTP requests, and Chromium in `openclaw` opens a page.
 
 ```bash
 # Smoke test an image locally or from GHCR:

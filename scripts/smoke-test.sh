@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Container Image Smoke Test Runner
-# Verifies non-root UID execution, binary presence, and basic --version / --help
+# Verifies non-root UID execution, binary presence, basic --version / --help,
+# and that the mcpo and openclaw servers really start
 # ==============================================================================
 set -euo pipefail
 
@@ -44,6 +45,27 @@ run_command_preview() {
     printf '%s\n' "$output" | awk 'NR<=5'
 }
 
+# --help also works in images whose server crashes at startup (mcpo and openclaw v1.4.2),
+# so start the server and wait for an HTTP answer. Arguments: <url> <docker run arguments...>
+check_http() {
+    local url="$1" container
+    shift
+    container="$(docker run -d "$@")"
+    for _ in $(seq 1 60); do
+        if docker exec "$container" curl -fsS -m 3 -o /dev/null "$url" 2>/dev/null; then
+            docker rm -f "$container" >/dev/null
+            echo "✓ $url answers"
+            return 0
+        fi
+        [ "$(docker inspect -f '{{.State.Running}}' "$container")" = "true" ] || break
+        sleep 2
+    done
+    echo "❌ $url did not answer. Container log:" >&2
+    docker logs --tail 40 "$container" >&2
+    docker rm -f "$container" >/dev/null
+    return 1
+}
+
 case "$IMAGE_NAME" in
 lint-tools)
     check_non_root "$FULL_IMAGE"
@@ -82,6 +104,9 @@ mcpo)
     echo "Verifying mcpo and uv..."
     run_command_preview docker run --rm --entrypoint mcpo "$FULL_IMAGE" --help
     docker run --rm --entrypoint uv "$FULL_IMAGE" --version
+    echo "Verifying that mcpo starts a tool server with npx and serves it..."
+    check_http http://127.0.0.1:9000/openapi.json "$FULL_IMAGE" --port 9000 -- \
+        npx -y @modelcontextprotocol/server-sequential-thinking
     echo "✓ mcpo runtime verified."
     ;;
 
@@ -89,6 +114,13 @@ openclaw)
     check_non_root "$FULL_IMAGE"
     echo "Verifying openclaw CLI..."
     run_command_preview docker run --rm "$FULL_IMAGE" node openclaw.mjs --help
+    echo "Verifying that the openclaw gateway starts..."
+    check_http http://127.0.0.1:18789/healthz -e OPENCLAW_GATEWAY_TOKEN=smoke-test "$FULL_IMAGE" \
+        node openclaw.mjs gateway --allow-unconfigured --port 18789
+    echo "Verifying that Chromium starts, also with a volume on the cache directory..."
+    docker run --rm --tmpfs /home/node/.cache:mode=1777 --entrypoint sh "$FULL_IMAGE" -c \
+        '"$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome --headless --no-sandbox --disable-gpu \
+        --dump-dom "data:text/html,<p>smoke-test</p>" 2>/dev/null | grep -F "<p>smoke-test</p>"'
     echo "✓ openclaw container verified."
     ;;
 

@@ -11,7 +11,7 @@ LICENSE
 .hadolint.yaml
 .pre-commit-config.yaml
 trivy.yaml
-.trivyignore
+.trivyignore.yaml
 
 # Template sync configuration (allows child repositories to define custom ignore rules)
 .templatesyncignore

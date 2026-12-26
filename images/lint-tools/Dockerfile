@@ -13,6 +13,8 @@ ARG GOLANG_X_MOD_VERSION=v0.43.0
 ARG GO_JOSE_VERSION=v4.1.9
 # renovate: datasource=go depName=google.golang.org/grpc
 ARG GRPC_VERSION=v1.85.0
+# renovate: datasource=go depName=github.com/klauspost/compress
+ARG COMPRESS_VERSION=v1.20.2
 
 # Base Downloader Stage
 # ------------------------------------------------------------------------------
@@ -33,7 +35,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
 # ------------------------------------------------------------------------------
 FROM builder-base AS go-builder-base
 
-COPY --from=golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb9f907977686c126cf /usr/local/go /usr/local/go
+COPY --from=golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a /usr/local/go /usr/local/go
 COPY build-go-tool.sh /usr/local/bin/build-go-tool
 RUN chmod +x /usr/local/bin/build-go-tool
 
@@ -77,13 +79,15 @@ ARG GOLANG_X_TEXT_VERSION
 ARG GOLANG_X_MOD_VERSION
 ARG GO_JOSE_VERSION
 ARG GRPC_VERSION
+ARG COMPRESS_VERSION
 RUN EXTRA_LDFLAGS="-X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}" \
     build-go-tool https://github.com/aquasecurity/trivy.git "v${TRIVY_VERSION}" trivy cmd/trivy \
     "golang.org/x/net@${GOLANG_X_NET_VERSION}" \
     "golang.org/x/text@${GOLANG_X_TEXT_VERSION}" \
     "golang.org/x/mod@${GOLANG_X_MOD_VERSION}" \
     "github.com/go-jose/go-jose/v4@${GO_JOSE_VERSION}" \
-    "google.golang.org/grpc@${GRPC_VERSION}"
+    "google.golang.org/grpc@${GRPC_VERSION}" \
+    "github.com/klauspost/compress@${COMPRESS_VERSION}"
 
 FROM go-builder-base AS build-tofu
 # renovate: datasource=github-releases depName=opentofu/opentofu
@@ -93,13 +97,15 @@ ARG GOLANG_X_TEXT_VERSION
 ARG GOLANG_X_MOD_VERSION
 ARG GO_JOSE_VERSION
 ARG GRPC_VERSION
+ARG COMPRESS_VERSION
 RUN EXTRA_LDFLAGS="-X github.com/opentofu/opentofu/version.dev=no" \
     build-go-tool https://github.com/opentofu/opentofu.git "v${OPENTOFU_VERSION}" tofu cmd/tofu \
     "golang.org/x/net@${GOLANG_X_NET_VERSION}" \
     "golang.org/x/text@${GOLANG_X_TEXT_VERSION}" \
     "golang.org/x/mod@${GOLANG_X_MOD_VERSION}" \
     "github.com/go-jose/go-jose/v4@${GO_JOSE_VERSION}" \
-    "google.golang.org/grpc@${GRPC_VERSION}"
+    "google.golang.org/grpc@${GRPC_VERSION}" \
+    "github.com/klauspost/compress@${COMPRESS_VERSION}"
 
 FROM go-builder-base AS build-hcloud
 # renovate: datasource=github-releases depName=hetznercloud/cli

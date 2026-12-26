@@ -7,7 +7,7 @@ name: Deploy Container Images
       - main
     paths:
       - 'images/**'
-      - '.trivyignore'
+      - '.trivyignore.yaml'
       - 'trivy.yaml'
       - 'scripts/smoke-test.sh'
   pull_request:
@@ -15,7 +15,7 @@ name: Deploy Container Images
       - main
     paths:
       - 'images/**'
-      - '.trivyignore'
+      - '.trivyignore.yaml'
       - 'trivy.yaml'
       - 'scripts/smoke-test.sh'
   release:
@@ -47,7 +47,7 @@ jobs:
     with:
       images: auto
       target: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'auto' }}
-      shared-paths: '.trivyignore, trivy.yaml, scripts/smoke-test.sh'
+      shared-paths: '.trivyignore.yaml, trivy.yaml, scripts/smoke-test.sh'
       free-disk-space: true
       extra-tags: ${{ github.event_name == 'workflow_dispatch' && inputs.extra-tags || '' }}
       scan-with-trivy: true
